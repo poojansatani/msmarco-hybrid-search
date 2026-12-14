@@ -1,0 +1,8 @@
+.venv/
+indexes/
+cache/
+logs/
+lora/*/adapter_model.safetensors
+__pycache__/
+*.pyc
+runs/
