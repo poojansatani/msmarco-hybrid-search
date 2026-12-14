@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MS MARCO hybrid search</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e4e3de;
+    --accent: #2f5d8a; --accent-soft: #e6eef6;
+    --g0: #ecebe6; --g1: #f3e6c4; --g2: #cfe6cf; --g3: #9fd1a3; --gnone: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  header { padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 24px; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  nav button { background: none; border: 0; padding: 6px 10px; font: inherit; color: var(--muted); cursor: pointer; border-radius: 6px; }
+  nav button.on { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  main { padding: 20px 24px; }
+  .tab { display: none; } .tab.on { display: block; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  input[type=text] { flex: 1; min-width: 280px; padding: 9px 12px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  button.go { padding: 9px 16px; font: inherit; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+  button.go:disabled { opacity: .5; cursor: wait; }
+  label.chk { color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .times { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--muted); }
+  .chip b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .col { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .col h3 { margin: 0; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+  .col h3 .score { font-variant-numeric: tabular-nums; color: var(--accent); }
+  .hit { padding: 8px 12px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 26px 1fr; gap: 8px; }
+  .hit:last-child { border-bottom: 0; }
+  .rank { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; text-align: center; border-radius: 6px; height: 22px; line-height: 22px; }
+  .g0 { background: var(--g0); } .g1 { background: var(--g1); } .g2 { background: var(--g2); } .g3 { background: var(--g3); } .gnone { background: var(--gnone); border: 1px dashed var(--line); }
+  .text { font-size: 12.5px; max-height: 3.9em; overflow: hidden; cursor: pointer; }
+  .text.open { max-height: none; }
+  .meta { font-size: 11px; color: var(--muted); }
+  .legend { display: flex; gap: 10px; font-size: 12px; color: var(--muted); align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .legend span.sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
+  .box h4 { margin: 0 0 6px; font-size: 13px; }
+  .explorer { display: grid; grid-template-columns: 330px 1fr; gap: 16px; align-items: start; }
+  .qlist { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; max-height: calc(100vh - 150px); overflow: auto; }
+  .qlist .filters { position: sticky; top: 0; background: var(--panel); padding: 8px; border-bottom: 1px solid var(--line); display: flex; gap: 6px; }
+  .qlist select, .qlist input { font: inherit; font-size: 12px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; }
+  .qlist input { flex: 1; min-width: 0; }
+  .q { padding: 8px 10px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; }
+  .q:hover { background: var(--accent-soft); } .q.on { background: var(--accent-soft); }
+  .q .meta { display: flex; justify-content: space-between; }
+  .up { color: #2c7a3a; } .down { color: #a33a2a; }
+  table { border-collapse: collapse; width: 100%; background: var(--panel); font-size: 13px; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; background: var(--accent); border-radius: 4px; }
+  .empty { color: var(--muted); padding: 40px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MS MARCO hybrid search <span style="font-weight:400;color:var(--muted);font-size:13px">· <a href="https://github.com/poojansatani/msmarco-hybrid-search" style="color:inherit">code</a></span></h1>
+  <nav>
+    <button data-tab="live" class="on">Example searches</button>
+    <button data-tab="explore">DL19 / DL20 explorer</button>
+    <button data-tab="results">Results</button>
+  </nav>
+</header>
+<main>
+
+<section id="live" class="tab on">
+  <form class="row" id="liveForm">
+    <select id="liveQ" style="flex:1;min-width:280px;padding:9px 12px;font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--panel)"></select>
+    <button class="go" id="liveGo">Show</button>
+  </form>
+  <p class="note">This page is static (free hosting), so it cannot run the search engine itself: the full system needs
+    ~5 GB of Lucene indexes, Java and a GPU. These are <b>real searches recorded on the laptop</b> (RTX 3050, on battery)
+    with the same code: BM25 and SPLADE++ over all 8.8M passages, optionally Qwen3-4B expansion, RRF, and the
+    cross-encoder on the top 100. Timings are as measured. To search anything, run <code>bash run_app.sh</code> from the
+    <a href="https://github.com/poojansatani/msmarco-hybrid-search">code</a>. The explorer tab shows all 97 judged queries.</p>
+  <div id="liveOut"></div>
+</section>
+
+<section id="explore" class="tab">
+  <div class="explorer">
+    <div class="qlist">
+      <div class="filters">
+        <select id="fSet"><option value="">DL19 + DL20</option><option>dl19</option><option>dl20</option></select>
+        <select id="fSort">
+          <option value="set">sort: set order</option>
+          <option value="gain">sort: B − BM25 gain</option>
+          <option value="llm">sort: B − A (LLM effect)</option>
+          <option value="worst">sort: worst under B</option>
+        </select>
+        <input id="fText" placeholder="filter">
+      </div>
+      <div id="qlist"><div class="empty">Loading queries and runs (~1 min the first time)…</div></div>
+    </div>
+    <div id="detail"><div class="empty">Pick a query on the left.</div></div>
+  </div>
+</section>
+
+<section id="results" class="tab"><div id="resultsOut" class="empty">Loading…</div></section>
+
+</main>
+<script>
+// ---- static mode: answer the /api/* calls from the JSON files in data/ ----
+const DATA = {};
+const load = async f => DATA[f] ??= await (await window.realFetch('data/' + f + '.json')).json();
+window.realFetch = window.fetch.bind(window);
+const reply = obj => new Response(JSON.stringify(obj), {headers: {'Content-Type': 'application/json'}});
+window.fetch = async (url, opts) => {
+  if (!String(url).startsWith('/api/')) return window.realFetch(url, opts);
+  if (url === '/api/summary') {
+    return reply({results: await load('results'), latency: await load('latency'), router: await load('router')});
+  }
+  const ex = await load('explorer');
+  if (url === '/api/queries') {
+    return reply({systems: ex.systems, queries: ex.queries.map(({set, qid, query, ndcg, router}) => ({set, qid, query, ndcg, router}))});
+  }
+  const m = url.match(/^\/api\/query\/(\w+)\/(\w+)/);
+  if (m) {
+    const q = ex.queries.find(x => x.set === m[1] && x.qid === m[2]); const P = ex.passages;
+    return reply({set: q.set, qid: q.qid, query: q.query, expansion: q.expansion, router: q.router,
+      qrels_counts: q.qrels_counts, best_judged: q.best_judged.map(([d, g]) => ({docid: d, grade: g, text: P[d]})),
+      systems: ex.systems.map(s => ({id: s.id, label: s.label, ndcg: q.ndcg[s.id],
+        hits: q.systems[s.id].map(([d, sc, g], i) => ({rank: i + 1, docid: d, score: sc, grade: g, text: P[d]}))}))});
+  }
+  if (url === '/api/search') {
+    const body = JSON.parse(opts.body); const exs = await load('examples');
+    return reply(exs[Number(body.query)]);
+  }
+  return new Response('not found', {status: 404});
+};
+load('examples').then(exs => {
+  document.querySelector('#liveQ').innerHTML = exs.map((e, i) =>
+    `<option value="${i}">${e.query}${e.use_llm ? '  (with Qwen3-4B expansion)' : ''}</option>`).join('');
+  document.querySelector('#liveForm').requestSubmit();
+});
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const legend = `<div class="legend">Human grade:
+  <span><span class="sw g3"></span>3 perfect</span><span><span class="sw g2"></span>2 highly relevant</span>
+  <span><span class="sw g1"></span>1 related</span><span><span class="sw g0"></span>0 not relevant</span>
+  <span><span class="sw gnone"></span>not judged</span></div>`;
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button, .tab').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); $('#' + b.dataset.tab).classList.add('on');
+  if (b.dataset.tab === 'explore' && !window.QS) loadQueries();
+  if (b.dataset.tab === 'results' && !window.SUM) loadResults();
+});
+document.addEventListener('click', e => { if (e.target.classList.contains('text')) e.target.classList.toggle('open'); });
+
+function hitHtml(h) {
+  // live search has no grades (undefined); explorer sends null for "not judged"
+  return `<div class="hit"><div class="rank ${h.grade === undefined ? '' : (h.grade === null ? 'gnone' : 'g' + h.grade)}" title="grade ${h.grade ?? 'not judged'}">${h.rank}</div>
+    <div><div class="text">${esc(h.text)}</div><div class="meta">doc ${esc(h.docid)} · score ${h.score}</div></div></div>`;
+}
+function colHtml(c, extra = '') {
+  return `<div class="col"><h3><span>${esc(c.label)}</span>${extra}</h3>${c.hits.map(hitHtml).join('') || '<div class="empty">no hits</div>'}</div>`;
+}
+
+$('#liveForm').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('#liveQ').value; if (q === '') return;
+  $('#liveGo').disabled = true; $('#liveOut').innerHTML = '<div class="empty">Searching…</div>';
+  try {
+    const r = await fetch('/api/search', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({query: q})});
+    if (!r.ok) throw new Error(await r.text());
+    const d = await r.json();
+    const times = Object.entries(d.times_ms).map(([k, v]) => `<span class="chip">${esc(k)} <b>${v} ms</b></span>`).join('');
+    const exp = d.expansion ? `<div class="box"><h4>Qwen3-4B expansion ${d.expansion.cached ? '(from cache)' : ''}</h4>${esc(d.expansion.text)}</div>` : '';
+    const order = ['final', 'ce', 'rrf'];
+    const cols = [...d.columns].sort((a, b) => (order.indexOf(a.id) + 1 || 9) - (order.indexOf(b.id) + 1 || 9));
+    $('#liveOut').innerHTML = `<div class="times">${times}</div>${exp}<div class="cols">${cols.map(c => colHtml(c)).join('')}</div>`;
+  } catch (err) { $('#liveOut').innerHTML = `<div class="box">Error: ${esc(err.message)}</div>`; }
+  $('#liveGo').disabled = false;
+};
+
+async function loadQueries() {
+  window.QS = await (await fetch('/api/queries')).json();
+  ['#fSet', '#fSort'].forEach(s => $(s).onchange = renderQueries); $('#fText').oninput = renderQueries;
+  renderQueries();
+}
+function renderQueries() {
+  const set = $('#fSet').value, sort = $('#fSort').value, t = $('#fText').value.toLowerCase();
+  let qs = QS.queries.filter(q => (!set || q.set === set) && q.query.toLowerCase().includes(t));
+  const B = q => q.ndcg['rrf6+ce100+rrf'], A = q => q.ndcg['rrf3+ce100+rrf'], BM = q => q.ndcg['bm25'];
+  if (sort === 'gain') qs.sort((a, b) => (B(b) - BM(b)) - (B(a) - BM(a)));
+  if (sort === 'llm') qs.sort((a, b) => (B(b) - A(b)) - (B(a) - A(a)));
+  if (sort === 'worst') qs.sort((a, b) => B(a) - B(b));
+  $('#qlist').innerHTML = qs.map(q => {
+    const d = B(q) - A(q);
+    return `<div class="q" data-set="${q.set}" data-qid="${q.qid}">${esc(q.query)}
+      <div class="meta"><span>${q.set} · ${q.qid} · router→${q.router}</span>
+      <span>BM25 ${BM(q).toFixed(2)} → B ${B(q).toFixed(2)} <span class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">(LLM ${d >= 0 ? '+' : ''}${d.toFixed(2)})</span></span></div></div>`;
+  }).join('') || '<div class="empty">No match</div>';
+  document.querySelectorAll('.q').forEach(el => el.onclick = () => {
+    document.querySelectorAll('.q').forEach(x => x.classList.remove('on')); el.classList.add('on');
+    loadDetail(el.dataset.set, el.dataset.qid);
+  });
+}
+async function loadDetail(set, qid) {
+  $('#detail').innerHTML = '<div class="empty">Loading…</div>';
+  const d = await (await fetch(`/api/query/${set}/${qid}`)).json();
+  const counts = Object.entries(d.qrels_counts).sort((a, b) => b[0] - a[0]).map(([g, n]) => `${n}× grade ${g}`).join(', ');
+  const exp = ['base', 'lora'].map(k => d.expansion[k] ? `<p><b>${k === 'base' ? 'Base Qwen3-4B' : 'QLoRA Qwen3-4B'}:</b> ${esc(d.expansion[k])}</p>` : '').join('');
+  const best = d.best_judged.map(h => `<p><span class="rank g${h.grade}" style="display:inline-block;width:22px">${h.grade}</span> ${esc(h.text)}</p>`).join('');
+  $('#detail').innerHTML = `
+    <div class="box"><h4>${esc(d.query)}</h4>
+      <div class="meta">${d.set} · qid ${d.qid} · judged passages: ${counts} · router chose <b>${d.router}</b> (${d.router === 'B' ? 'call the LLM' : 'skip the LLM'})</div></div>
+    <div class="box"><h4>LLM expansions</h4>${exp || '<p class="meta">none cached</p>'}</div>
+    <div class="box"><h4>What the judges liked best</h4>${best}</div>
+    ${legend}
+    <div class="cols">${d.systems.map(s => colHtml(s, `<span class="score">nDCG@10 ${s.ndcg.toFixed(3)}</span>`)).join('')}</div>`;
+}
+
+async function loadResults() {
+  window.SUM = await (await fetch('/api/summary')).json();
+  const t = SUM.results.table, sig = SUM.results.significance, lat = SUM.latency;
+  const rows = Object.entries(t).map(([s, v]) => {
+    const avg = (v.dl19.ndcg_cut_10 + v.dl20.ndcg_cut_10) / 2;
+    return `<tr><td>${esc(s)}</td><td class="n">${v.dl19.ndcg_cut_10.toFixed(4)}</td><td class="n">${v.dl20.ndcg_cut_10.toFixed(4)}</td>
+      <td class="n">${avg.toFixed(4)}</td><td style="width:30%"><div class="bar" style="width:${(avg * 100).toFixed(1)}%"></div></td></tr>`;
+  }).join('');
+  const sigRows = Object.entries(sig).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v.diff >= 0 ? '+' : ''}${v.diff.toFixed(4)}</td>
+    <td class="n">${v.wins} / ${v.losses}</td><td class="n">${v.rand_p.toFixed(4)}</td><td class="n">${v.bonferroni_p.toFixed(4)}</td>
+    <td>${v.bonferroni_p < 0.05 ? 'yes' : 'no'}</td></tr>`).join('');
+  const latRows = Object.entries(lat).filter(([k, v]) => typeof v === 'object').map(([k, v]) =>
+    `<tr><td>${esc(k)}</td><td class="n">${v.mean_ms}</td><td class="n">${v.p50_ms}</td><td class="n">${v.p95_ms}</td></tr>`).join('');
+  $('#resultsOut').className = '';
+  $('#resultsOut').innerHTML = `
+    <div class="box"><h4>nDCG@10 (TREC DL19: 43 queries, DL20: 54)</h4>
+      <table><tr><th>run</th><th class="n">DL19</th><th class="n">DL20</th><th class="n">avg</th><th></th></tr>${rows}</table></div>
+    <div class="box"><h4>Significance (97 queries, randomization test, Bonferroni × ${Object.keys(sig).length})</h4>
+      <table><tr><th>comparison</th><th class="n">diff</th><th class="n">wins / losses</th><th class="n">p</th><th class="n">Bonferroni p</th><th>significant</th></tr>${sigRows}</table></div>
+    <div class="box"><h4>Latency per query (RTX 3050 laptop)</h4>
+      <table><tr><th>stage</th><th class="n">mean ms</th><th class="n">p50</th><th class="n">p95</th></tr>${latRows}</table>
+      <p class="meta">LLM batch 8: ${lat.llm_batch8_per_query_ms} ms/query · cached: 0 ms · ${esc(lat.note)}</p></div>`;
+}
+</script>
+</body>
+</html>

@@ -113,7 +113,16 @@ checks the evaluation setup.
 * **Flaky campus network.** Pyserini's downloads are wrapped in retries and
   topics/qrels are read from the local cache, so runs never need the network.
 
-## Web UI
+## Online demo
+
+**https://huggingface.co/spaces/poojansatani/msmarco-hybrid-search**: the
+DL19/DL20 explorer, the results, and example searches recorded with the full
+pipeline. It is a static page (`demo-static/`, made by `se/export_demo.py`),
+because free hosting cannot hold 5 GB of indexes, Java and a GPU. `demo/` has a
+Docker version that runs BM25 + SPLADE++ + the cross-encoder live on a CPU
+Space, for a host that allows Docker.
+
+## Web UI (local, everything live)
 
 ```bash
 bash run_app.sh        # then open http://localhost:8000

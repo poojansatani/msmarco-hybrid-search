@@ -1,0 +1,45 @@
+{
+  "bm25": {
+    "mean_ms": 119.2,
+    "p50_ms": 110.0,
+    "p95_ms": 204.2
+  },
+  "splade": {
+    "mean_ms": 397.2,
+    "p50_ms": 379.1,
+    "p95_ms": 630.3
+  },
+  "bge_encode": {
+    "mean_ms": 15.1,
+    "p50_ms": 14.3,
+    "p95_ms": 21.7
+  },
+  "rrf": {
+    "mean_ms": 1.1,
+    "p50_ms": 0.9,
+    "p95_ms": 1.3
+  },
+  "passage_fetch": {
+    "mean_ms": 14.6,
+    "p50_ms": 13.3,
+    "p95_ms": 22.4
+  },
+  "ce100": {
+    "mean_ms": 138.8,
+    "p50_ms": 134.5,
+    "p95_ms": 166.6
+  },
+  "total_no_llm": {
+    "mean_ms": 686.0,
+    "p50_ms": 660.4,
+    "p95_ms": 950.7
+  },
+  "llm_batch1": {
+    "mean_ms": 12405.4,
+    "p50_ms": 12401.9,
+    "p95_ms": 14381.4
+  },
+  "llm_batch8_per_query_ms": 2188.6,
+  "llm_cached_ms": 0.0,
+  "note": "RTX 3050 Laptop 4 GB, WSL2, one query at a time. Dense search excluded (offline streaming); BGE query encoding included."
+}
