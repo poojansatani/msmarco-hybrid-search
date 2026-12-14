@@ -113,6 +113,21 @@ checks the evaluation setup.
 * **Flaky campus network.** Pyserini's downloads are wrapped in retries and
   topics/qrels are read from the local cache, so runs never need the network.
 
+## Web UI
+
+```bash
+bash run_app.sh        # then open http://localhost:8000
+```
+
+* **Live search**: any query through BM25 + SPLADE++ (+ optional Qwen3-4B
+  expansion), RRF and the cross-encoder, with per-stage timings. Dense BGE is
+  not live (its vectors are an offline 25 GB stream).
+* **DL19 / DL20 explorer**: every saved run side by side for one query, each
+  passage coloured by its human grade (0-3), per-query nDCG@10, the base and
+  QLoRA expansions, and the router's choice. Sort by "LLM effect" to see where
+  expansion helped or hurt.
+* **Results**: the result table, significance tests and latency.
+
 ## Layout
 
 ```
@@ -129,6 +144,8 @@ se/router.py         per-query router (A vs B)
 se/stats.py          paired t-test, randomization test
 se/report.py         results table + significance
 se/latency.py        per-stage latency
+se/app.py            FastAPI backend of the web UI
+se/static/index.html the web UI
 ```
 
 ## Reproduce
