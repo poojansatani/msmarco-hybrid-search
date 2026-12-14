@@ -7,3 +7,5 @@ accelerate==1.16.0
 numpy
 scipy
 scikit-learn
+fastapi
+uvicorn
